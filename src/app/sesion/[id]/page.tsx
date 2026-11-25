@@ -6,8 +6,10 @@ import Link from 'next/link';
 import { db } from '@/lib/firebase';
 import { doc, getDoc } from 'firebase/firestore';
 import { normalizeFirestoreSesion } from '@/lib/services/contentService';
-import { Sesion } from '@/types/database';
+import { Sesion, isSubscriptionActive } from '@/types/database';
 import { usePlayer } from '@/context/PlayerContext';
+import { useAuth } from '@/context/AuthContext';
+import { SubscribeButton } from '@/components/subscription/SubscribeButton';
 import {
   Play,
   Pause,
@@ -23,6 +25,7 @@ import {
   AlertCircle,
   Loader2,
   RefreshCw,
+  Lock,
 } from 'lucide-react';
 
 function formatTime(seconds: number): string {
@@ -40,6 +43,11 @@ export default function SesionPlayerPage({
   const { id: sessionId } = use(params);
   const router = useRouter();
   const { closePlayer } = usePlayer();
+  const { user } = useAuth();
+  const isSubActive = Boolean(
+    user && isSubscriptionActive(user.subscriptionStatus || user.estado_suscripcion)
+  );
+  const [previewLimitReached, setPreviewLimitReached] = useState(false);
 
   // Estados de datos
   const [session, setSession] = useState<Sesion | null>(null);
@@ -224,6 +232,11 @@ export default function SesionPlayerPage({
     setAudioError(null);
 
     if (audioRef.current.paused) {
+      if (!isSubActive && audioRef.current.currentTime >= 60) {
+        setPreviewLimitReached(true);
+        return;
+      }
+      setPreviewLimitReached(false);
       try {
         setIsAudioBuffering(true);
         await audioRef.current.play();
@@ -263,16 +276,31 @@ export default function SesionPlayerPage({
 
   const skipForward15 = () => {
     if (!audioRef.current) return;
-    const maxDur = audioRef.current.duration || duration || Infinity;
-    audioRef.current.currentTime = Math.min(maxDur, audioRef.current.currentTime + 15);
-    setCurrentTime(audioRef.current.currentTime);
+    const rawMaxDur = audioRef.current.duration || duration || Infinity;
+    const maxDur = isSubActive ? rawMaxDur : Math.min(60, rawMaxDur);
+    const nextTime = Math.min(maxDur, audioRef.current.currentTime + 15);
+    if (!isSubActive && audioRef.current.currentTime + 15 >= 60) {
+      audioRef.current.pause();
+      setIsPlaying(false);
+      setPreviewLimitReached(true);
+    }
+    audioRef.current.currentTime = nextTime;
+    setCurrentTime(nextTime);
   };
 
   const handleSeek = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = parseFloat(e.target.value);
-    setCurrentTime(val);
+    const clamped = isSubActive ? val : Math.min(60, val);
+    setCurrentTime(clamped);
+    if (!isSubActive && val >= 60) {
+      audioRef.current?.pause();
+      setIsPlaying(false);
+      setPreviewLimitReached(true);
+    } else {
+      setPreviewLimitReached(false);
+    }
     if (audioRef.current) {
-      audioRef.current.currentTime = val;
+      audioRef.current.currentTime = clamped;
     }
   };
 
@@ -372,7 +400,16 @@ export default function SesionPlayerPage({
         }}
         onTimeUpdate={() => {
           if (audioRef.current) {
-            setCurrentTime(audioRef.current.currentTime);
+            const cur = audioRef.current.currentTime;
+            if (!isSubActive && cur >= 60) {
+              audioRef.current.pause();
+              audioRef.current.currentTime = 60;
+              setCurrentTime(60);
+              setIsPlaying(false);
+              setPreviewLimitReached(true);
+              return;
+            }
+            setCurrentTime(cur);
           }
         }}
         onLoadedMetadata={() => {
@@ -461,6 +498,24 @@ export default function SesionPlayerPage({
             </p>
           )}
         </div>
+
+        {/* Banner de Muestra Gratuita o Bloqueo tras 60 segundos */}
+        {!isSubActive && (
+          <div className="w-full p-4 rounded-2xl bg-[#1e1716] border border-[#a55850]/50 space-y-3 text-center">
+            <div className="inline-flex items-center gap-2 text-xs font-medium text-[#d8aba1]">
+              <Lock className="w-3.5 h-3.5 text-[#a55850]" />
+              <span>
+                {previewLimitReached
+                  ? 'Muestra gratuita de 60 segundos completada. Suscríbete para continuar escuchando la sesión completa.'
+                  : 'Estás escuchando una muestra gratuita de 60 segundos. Activa tu membresía para acceso ilimitado.'}
+              </span>
+            </div>
+            <SubscribeButton
+              label="Suscribirse ($9.990 CLP / mes)"
+              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-[#a55850] hover:bg-[#b8665d] text-white text-xs font-semibold shadow-lg shadow-[#a55850]/25 transition-all"
+            />
+          </div>
+        )}
 
         {/* Alerta de Error de Audio con botón Reintentar si falla */}
         {audioError && (

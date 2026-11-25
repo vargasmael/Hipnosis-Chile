@@ -4,16 +4,19 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
 import { getCategorias, getSesiones } from '@/lib/services/contentService';
-import { Categoria, Sesion } from '@/types/database';
+import { Categoria, Sesion, isSubscriptionActive } from '@/types/database';
 import { SessionCard } from '@/components/sessions/SessionCard';
 import { FeaturedCarousel } from '@/components/sessions/FeaturedCarousel';
 import { ContinueListeningRow } from '@/components/sessions/ContinueListeningRow';
+import { SubscribeButton } from '@/components/subscription/SubscribeButton';
+import { CancelSubscriptionButton } from '@/components/subscription/CancelSubscriptionButton';
 import {
   ShieldCheck,
   Quote,
   Compass,
   ArrowRight,
-  Headphones
+  Headphones,
+  Lock
 } from 'lucide-react';
 
 export default function DashboardPage() {
@@ -44,6 +47,9 @@ export default function DashboardPage() {
   }, []);
 
   const userName = user?.nombre_completo || user?.email?.split('@')[0] || 'Viajero';
+  const isSubActive = Boolean(
+    user && isSubscriptionActive(user.subscriptionStatus || user.estado_suscripcion)
+  );
   const featuredSessions = sessions.filter((s) => s.destacado);
 
   const continueListeningItems = sessions.slice(0, 3).map((session, idx) => {
@@ -62,10 +68,17 @@ export default function DashboardPage() {
         <div className="absolute top-0 right-0 w-80 h-80 bg-[#a55850]/10 rounded-full blur-3xl pointer-events-none" />
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-2.5">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#140f0e] border border-[#3b2c29] text-xs font-semibold text-[#b98d76]">
-              <ShieldCheck className="w-3.5 h-3.5 text-[#a55850]" />
-              <span>Membresía Ilimitada Activa • Tu Refugio Mental</span>
-            </div>
+            {isSubActive ? (
+              <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#140f0e] border border-[#3b2c29] text-xs font-semibold text-[#b98d76]">
+                <ShieldCheck className="w-3.5 h-3.5 text-[#a55850]" />
+                <span>Membresía Ilimitada Activa • Tu Refugio Mental</span>
+              </div>
+            ) : (
+              <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#281917] border border-[#a55850]/40 text-xs font-semibold text-[#d8aba1]">
+                <Lock className="w-3.5 h-3.5 text-[#a55850]" />
+                <span>Muestra gratuita (60 seg por sesión) • Suscríbete para desbloquear todo</span>
+              </div>
+            )}
             <h1 className="font-serif-persona text-2xl sm:text-4xl lg:text-5xl font-normal text-[#fbf7f4] tracking-tight">
               Bienvenido a tu santuario,{' '}
               <span className="italic text-[#d8aba1]">{userName}</span>
@@ -75,12 +88,22 @@ export default function DashboardPage() {
             </p>
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
+            {!isSubActive ? (
+              <SubscribeButton
+                label="Suscribirse ($9.990/mes)"
+                className="flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-[#a55850] hover:bg-[#b8665d] text-white text-xs font-medium tracking-wide shadow-md shadow-[#a55850]/20 transition-all hover:scale-105"
+              />
+            ) : (
+              (user?.subscriptionId || user?.id_suscripcion_mercadopago) && (
+                <CancelSubscriptionButton />
+              )
+            )}
             <Link
               href="/explorar"
-              className="flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#a55850] hover:bg-[#b8665d] text-white text-xs font-medium tracking-wide shadow-md shadow-[#a55850]/20 transition-all hover:scale-105"
+              className="flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-[#140f0e] hover:bg-[#251d1c] border border-[#3b2c29] text-[#ece5e2] text-xs font-medium tracking-wide transition-all"
             >
-              <Compass className="w-3.5 h-3.5" />
+              <Compass className="w-3.5 h-3.5 text-[#b98d76]" />
               Explorar Catálogo
             </Link>
           </div>

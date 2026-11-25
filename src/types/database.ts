@@ -16,7 +16,9 @@ export interface Usuario {
   email: string;
   nombre_completo?: string | null;
   estado_suscripcion: EstadoSuscripcion;
+  subscriptionStatus?: 'active' | 'inactive' | string;
   id_suscripcion_mercadopago?: string | null;
+  subscriptionId?: string | null;
   rol: RolUsuario;
   created_at: string;
   updated_at: string;

@@ -4,11 +4,12 @@ import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { getCategorias, getSesiones } from '@/lib/services/contentService';
-import { Categoria, Sesion } from '@/types/database';
+import { Categoria, Sesion, isSubscriptionActive } from '@/types/database';
 import { FeaturedCarousel } from '@/components/sessions/FeaturedCarousel';
 import { ContinueListeningRow } from '@/components/sessions/ContinueListeningRow';
 import { CategoryPills } from '@/components/sessions/CategoryPills';
 import { SessionCard } from '@/components/sessions/SessionCard';
+import { SubscribeButton } from '@/components/subscription/SubscribeButton';
 import { Sparkles, Search, Filter, ShieldAlert } from 'lucide-react';
 import Link from 'next/link';
 
@@ -66,20 +67,21 @@ export default function BibliotecaPage() {
   return (
     <div className="min-h-screen pb-32 pt-6 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full space-y-10 font-sans-persona">
       {/* Banner de aviso si el usuario no tiene la membresía activa */}
-      {user && user.estado_suscripcion !== 'activa' && (
+      {user && !isSubscriptionActive(user.subscriptionStatus || user.estado_suscripcion) && (
         <div className="p-4 rounded-2xl bg-[#241816] border border-[#a55850]/40 flex flex-col sm:flex-row items-center justify-between gap-3 text-[#d8aba1] text-xs">
           <div className="flex items-center gap-2.5">
             <ShieldAlert className="w-5 h-5 text-[#a55850] shrink-0" />
             <span>
-              Tu membresía se encuentra <strong className="text-white">inactiva</strong>. Actívala para disfrutar de reproducción ilimitada sin restricciones.
+              Tu membresía se encuentra <strong className="text-white">inactiva</strong>. Disfruta de 60 segundos de muestra gratis o suscríbete para acceso ilimitado.
             </span>
           </div>
-          <Link
-            href="/suscripcion"
-            className="shrink-0 px-4 py-1.5 rounded-full bg-[#a55850] hover:bg-[#b8665d] text-white font-bold transition-colors shadow-md shadow-[#a55850]/20"
-          >
-            Activar Ahora
-          </Link>
+          <div className="shrink-0">
+            <SubscribeButton
+              label="Suscribirse Ahora"
+              showIcon={false}
+              className="shrink-0 inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#a55850] hover:bg-[#b8665d] text-white font-bold transition-colors shadow-md shadow-[#a55850]/20"
+            />
+          </div>
         </div>
       )}
 

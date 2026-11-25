@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { usePlayer } from '@/context/PlayerContext';
 import { useAuth } from '@/context/AuthContext';
 import { toggleFavorito } from '@/lib/services/contentService';
+import { SubscribeButton } from '@/components/subscription/SubscribeButton';
 import {
   Play,
   Pause,
@@ -16,7 +17,8 @@ import {
   Heart,
   X,
   Video,
-  Maximize2
+  Maximize2,
+  Lock
 } from 'lucide-react';
 
 function formatSeconds(secs: number): string {
@@ -38,6 +40,7 @@ export function FloatingPlayer() {
     volume,
     playbackRate,
     isExpanded,
+    previewLimitReached,
     togglePlay,
     seekTo,
     skip,
@@ -119,6 +122,23 @@ export function FloatingPlayer() {
               style={{ width: `${progressPercent}%` }}
             />
           </div>
+
+          {/* Aviso de fin de muestra gratuita (60s) */}
+          {previewLimitReached && (
+            <div className="mb-2.5 p-2.5 rounded-2xl bg-[#281917] border border-[#a55850]/50 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-2 text-[#d8aba1]">
+                <Lock className="w-3.5 h-3.5 text-[#a55850] shrink-0" />
+                <span>Muestra gratuita de 60s finalizada. Activa tu membresía para escuchar la sesión completa.</span>
+              </div>
+              <div className="shrink-0">
+                <SubscribeButton
+                  label="Suscribirse ($9.990/mes)"
+                  showIcon={false}
+                  className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#a55850] hover:bg-[#b8665d] text-white text-xs font-semibold transition-all"
+                />
+              </div>
+            </div>
+          )}
 
           <div className="flex items-center justify-between gap-3">
             {/* Carátula y Título (Tocar expande el modal) */}

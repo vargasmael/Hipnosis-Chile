@@ -1,6 +1,6 @@
 import { MercadoPagoConfig, PreApproval } from 'mercadopago';
 
-const accessToken = process.env.MERCADO_PAGO_ACCESS_TOKEN || '';
+const accessToken = process.env.MP_ACCESS_TOKEN || process.env.MERCADO_PAGO_ACCESS_TOKEN || '';
 const client = new MercadoPagoConfig({ accessToken });
 const preApprovalClient = new PreApproval(client);
 

@@ -4,8 +4,10 @@ import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { getFavoritos } from '@/lib/services/contentService';
-import { Sesion } from '@/types/database';
+import { Sesion, isSubscriptionActive } from '@/types/database';
 import { SessionCard } from '@/components/sessions/SessionCard';
+import { SubscribeButton } from '@/components/subscription/SubscribeButton';
+import { CancelSubscriptionButton } from '@/components/subscription/CancelSubscriptionButton';
 import {
   User,
   CreditCard,
@@ -60,7 +62,7 @@ export default function PerfilPage() {
     );
   }
 
-  const isActiva = user.estado_suscripcion === 'activa';
+  const isActiva = isSubscriptionActive(user.subscriptionStatus || user.estado_suscripcion);
 
   const handleCancelSubscription = () => {
     setCancelling(true);
@@ -140,7 +142,7 @@ export default function PerfilPage() {
           <div className="p-4 rounded-2xl bg-[#140f0e] border border-[#2d2220] space-y-1">
             <span className="text-[#7d6f6b] block">ID de Suscripción</span>
             <span className="font-mono text-[#c7b9b4] truncate block">
-              {user.id_suscripcion_mercadopago || 'mp_sub_reprograma_001'}
+              {user.subscriptionId || user.id_suscripcion_mercadopago || 'Sin ID vinculado'}
             </span>
             <span className="text-[#7d6f6b] text-[10px]">Cobro mensual automático</span>
           </div>
@@ -154,19 +156,14 @@ export default function PerfilPage() {
 
         <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-4">
           {isActiva ? (
-            <button
-              onClick={() => setShowCancelModal(true)}
-              className="text-xs text-[#a89b97] hover:text-red-400 transition-colors"
-            >
-              Cancelar o pausar suscripción
-            </button>
+            <CancelSubscriptionButton />
           ) : (
-            <Link
-              href="/suscripcion"
-              className="w-full sm:w-auto px-6 py-2.5 rounded-full bg-[#a55850] hover:bg-[#b8665d] text-white font-medium text-xs tracking-wide shadow-lg shadow-[#a55850]/20 text-center transition-all"
-            >
-              Reactivar Membresía
-            </Link>
+            <div className="w-full sm:w-auto">
+              <SubscribeButton
+                label="Suscribirse ($9.990 CLP / mes)"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-full bg-[#a55850] hover:bg-[#b8665d] text-white font-medium text-xs tracking-wide shadow-lg shadow-[#a55850]/20 text-center transition-all"
+              />
+            </div>
           )}
 
           <a

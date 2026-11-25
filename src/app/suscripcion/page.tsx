@@ -84,12 +84,13 @@ export default function SuscripcionPage() {
     }
   };
 
-  // Preparación para Checkout directo de Mercado Pago
+  // Checkout oficial con Mercado Pago Chile (/api/mercadopago/subscribe)
   const handleMercadoPagoCheckout = async () => {
     const currentUser = auth.currentUser;
     const uid = currentUser?.uid || user?.id;
+    const email = currentUser?.email || user?.email;
 
-    if (!uid) {
+    if (!uid || !email) {
       router.push('/login?redirect=/suscripcion');
       return;
     }
@@ -98,26 +99,26 @@ export default function SuscripcionPage() {
     setErrorMsg(null);
 
     try {
-      const res = await fetch('/api/mercadopago/create-subscription', {
+      const res = await fetch('/api/mercadopago/subscribe', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           userId: uid,
-          userEmail: currentUser?.email || user?.email,
+          email,
         }),
       });
 
       const data = await res.json();
-      if (data.initPoint) {
-        window.location.href = data.initPoint;
-      } else {
-        // Fallback inmediato a simulación exitosa en desarrollo
-        await handleActivateMembership();
+      if (!res.ok || !data.init_point) {
+        setErrorMsg(data?.error || 'No se pudo generar el enlace de pago en Mercado Pago.');
+        setLoading(false);
+        return;
       }
+
+      window.location.href = data.init_point;
     } catch (err: any) {
-      console.warn('Fallback a simulación de pago:', err);
-      await handleActivateMembership();
-    } finally {
+      console.error('Error iniciando suscripción en Mercado Pago:', err);
+      setErrorMsg('Error de conexión con Mercado Pago. Inténtalo de nuevo.');
       setLoading(false);
     }
   };
@@ -202,18 +203,18 @@ export default function SuscripcionPage() {
           </li>
         </ul>
 
-        {/* Botón Principal: Simular Pago Exitoso / Activar Membresía en Firestore */}
+        {/* Botón Principal: Suscribirse con Mercado Pago Chile */}
         <button
-          onClick={handleActivateMembership}
+          onClick={handleMercadoPagoCheckout}
           disabled={loading || simulatedSuccess}
           className="w-full flex items-center justify-center gap-2 py-4 rounded-full bg-[#a55850] hover:bg-[#b8665d] text-white font-medium text-sm shadow-xl shadow-[#a55850]/25 transition-all hover:scale-[1.02] active:scale-95 disabled:opacity-50 border border-[#a55850]"
         >
           {loading ? (
-            'Activando suscripción en Firestore...'
+            'Conectando con Mercado Pago...'
           ) : (
             <>
-              <Zap className="w-4 h-4 text-[#ffd7ce]" />
-              <span>Activar Membresía ($9.990 CLP / Simular Pago)</span>
+              <CreditCard className="w-4 h-4 text-[#ffd7ce]" />
+              <span>Suscribirse con Mercado Pago ($9.990 CLP / mes)</span>
               <ArrowRight className="w-4 h-4 ml-1" />
             </>
           )}
@@ -221,22 +222,7 @@ export default function SuscripcionPage() {
 
         <div className="flex items-center justify-center gap-2 text-xs text-[#7d6f6b]">
           <Lock className="w-3.5 h-3.5 text-[#b98d76]" />
-          <span>Activación inmediata en Firestore • Preparado para Mercado Pago</span>
-        </div>
-
-        {/* Opción alternativa / Pasarela Mercado Pago */}
-        <div className="pt-4 border-t border-[#2d2220] space-y-2">
-          <button
-            onClick={handleMercadoPagoCheckout}
-            disabled={loading || simulatedSuccess}
-            className="w-full py-3 px-4 rounded-full bg-[#1e1716] hover:bg-[#281e1c] text-[#d8aba1] hover:text-[#fbf7f4] border border-[#a55850]/40 text-xs font-semibold flex items-center justify-center gap-2 transition-all hover:border-[#a55850] active:scale-95 shadow-md"
-          >
-            <CreditCard className="w-4 h-4 text-[#a55850]" />
-            <span>Pagar con Mercado Pago Oficial</span>
-          </button>
-          <p className="text-[10px] text-[#7d6f6b] text-center font-light">
-            Al hacer clic en el botón principal, tu UID se actualiza en la colección <code>usuarios</code> a <strong>activa</strong> y entrarás de inmediato a tu <code>/dashboard</code>.
-          </p>
+          <span>Cobro mensual automático seguro • Mercado Pago Chile</span>
         </div>
       </div>
     </div>

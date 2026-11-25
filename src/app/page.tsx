@@ -20,6 +20,7 @@ import { Sesion } from '@/types/database';
 import { getSesiones } from '@/lib/services/contentService';
 import { SessionCard } from '@/components/sessions/SessionCard';
 import { VSLPlayer } from '@/components/video/VSLPlayer';
+import { SubscribeButton } from '@/components/subscription/SubscribeButton';
 
 export default function LandingPage() {
   const [openFaq, setOpenFaq] = useState<number | null>(null);
@@ -417,13 +418,12 @@ export default function LandingPage() {
             </ul>
 
             {/* Botón CTA de Cierre */}
-            <Link
-              href="/registro"
-              className="mt-10 mb-4 w-full flex items-center justify-center gap-2.5 py-4 px-6 rounded-full bg-[#a55850] hover:bg-[#b8665d] text-white font-medium text-base shadow-xl shadow-[#a55850]/30 transition-all hover:scale-[1.02] active:scale-95 border border-[#a55850]"
-            >
-              <span>Quiero Re-Programar mi mente</span>
-              <ArrowRight className="w-4 h-4" />
-            </Link>
+            <div className="mt-10 mb-4">
+              <SubscribeButton
+                label="Quiero Re-Programar mi mente ($9.990/mes)"
+                className="w-full flex items-center justify-center gap-2.5 py-4 px-6 rounded-full bg-[#a55850] hover:bg-[#b8665d] text-white font-medium text-base shadow-xl shadow-[#a55850]/30 transition-all hover:scale-[1.02] active:scale-95 border border-[#a55850]"
+              />
+            </div>
 
             {/* Garantía de Seguridad */}
             <div className="pt-2 flex items-center justify-center gap-2 text-xs text-[#a89b97]">

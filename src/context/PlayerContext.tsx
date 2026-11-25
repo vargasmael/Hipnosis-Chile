@@ -1,7 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useEffect, useRef, useState, useCallback } from 'react';
-import { Sesion } from '@/types/database';
+import { Sesion, isSubscriptionActive } from '@/types/database';
 import { saveProgreso } from '@/lib/services/contentService';
 import { useAuth } from './AuthContext';
 
@@ -13,6 +13,7 @@ interface PlayerContextType {
   volume: number;
   playbackRate: number;
   isExpanded: boolean;
+  previewLimitReached: boolean;
   playSession: (session: Sesion, startTime?: number) => void;
   togglePlay: () => void;
   seekTo: (time: number) => void;
@@ -34,6 +35,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const [volume, setVolumeState] = useState<number>(1);
   const [playbackRate, setPlaybackRateState] = useState<number>(1);
   const [isExpanded, setIsExpanded] = useState<boolean>(false);
+  const [previewLimitReached, setPreviewLimitReached] = useState<boolean>(false);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const lastSavedTimeRef = useRef<number>(0);
@@ -56,12 +58,26 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
 
     const onTimeUpdate = () => {
       const cur = audio.currentTime;
+      const u = userRef.current;
+      const isSubActive = Boolean(
+        u && isSubscriptionActive(u.subscriptionStatus || u.estado_suscripcion)
+      );
+
+      // Muestra gratuita de 60 segundos para usuarios sin suscripción activa
+      if (!isSubActive && cur >= 60) {
+        audio.pause();
+        audio.currentTime = 60;
+        setCurrentTime(60);
+        setIsPlaying(false);
+        setPreviewLimitReached(true);
+        return;
+      }
+
       setCurrentTime(cur);
 
       // Guardar progreso cada 5 segundos si ha avanzado
       if (Math.abs(cur - lastSavedTimeRef.current) >= 5) {
         lastSavedTimeRef.current = cur;
-        const u = userRef.current;
         const s = currentSessionRef.current;
         if (u && s) {
           saveProgreso(u.id, s.id, cur, cur >= ((audio.duration || s.duracion || 0) - 10));
@@ -193,6 +209,14 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
+    const u = userRef.current;
+    const isSubActive = Boolean(
+      u && isSubscriptionActive(u.subscriptionStatus || u.estado_suscripcion)
+    );
+    const safeStartTime = !isSubActive && startTime >= 60 ? 0 : startTime;
+
+    setPreviewLimitReached(false);
+
     const isSameSession =
       currentSessionRef.current?.id === session.id &&
       audioRef.current.src === audioSource;
@@ -201,15 +225,15 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     currentSessionRef.current = session;
 
     if (!isSameSession) {
-      pendingSeekRef.current = startTime > 0 ? startTime : 0;
+      pendingSeekRef.current = safeStartTime > 0 ? safeStartTime : 0;
       audioRef.current.src = audioSource;
       audioRef.current.load();
-    } else if (startTime > 0) {
+    } else if (safeStartTime > 0) {
       if (audioRef.current.readyState >= 1) {
-        audioRef.current.currentTime = startTime;
-        setCurrentTime(startTime);
+        audioRef.current.currentTime = safeStartTime;
+        setCurrentTime(safeStartTime);
       } else {
-        pendingSeekRef.current = startTime;
+        pendingSeekRef.current = safeStartTime;
       }
     }
 
@@ -235,6 +259,15 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     if (isPlaying) {
       audioRef.current.pause();
     } else {
+      const u = userRef.current;
+      const isSubActive = Boolean(
+        u && isSubscriptionActive(u.subscriptionStatus || u.estado_suscripcion)
+      );
+      if (!isSubActive && audioRef.current.currentTime >= 60) {
+        setPreviewLimitReached(true);
+        return;
+      }
+      setPreviewLimitReached(false);
       audioRef.current.play().catch((err) => {
         console.warn('Reproducción bloqueada por navegador:', err);
         if (audioRef.current) {
@@ -247,15 +280,42 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
 
   const seekTo = useCallback((time: number) => {
     if (!audioRef.current) return;
+    const u = userRef.current;
+    const isSubActive = Boolean(
+      u && isSubscriptionActive(u.subscriptionStatus || u.estado_suscripcion)
+    );
     const dur = audioRef.current.duration || duration || 0;
-    const clamped = Math.max(0, Math.min(dur || 9999, time));
+    const maxAllowed = isSubActive ? (dur || 9999) : Math.min(60, dur || 60);
+    const clamped = Math.max(0, Math.min(maxAllowed, time));
+    if (!isSubActive && time >= 60) {
+      audioRef.current.pause();
+      setIsPlaying(false);
+      setPreviewLimitReached(true);
+    } else {
+      setPreviewLimitReached(false);
+    }
     audioRef.current.currentTime = clamped;
     setCurrentTime(clamped);
   }, [duration]);
 
   const skip = useCallback((seconds: number) => {
     if (!audioRef.current) return;
-    const newTime = Math.max(0, Math.min(audioRef.current.duration || 9999, audioRef.current.currentTime + seconds));
+    const u = userRef.current;
+    const isSubActive = Boolean(
+      u && isSubscriptionActive(u.subscriptionStatus || u.estado_suscripcion)
+    );
+    const maxAllowed = isSubActive
+      ? (audioRef.current.duration || 9999)
+      : Math.min(60, audioRef.current.duration || 60);
+    const rawNewTime = audioRef.current.currentTime + seconds;
+    const newTime = Math.max(0, Math.min(maxAllowed, rawNewTime));
+    if (!isSubActive && rawNewTime >= 60) {
+      audioRef.current.pause();
+      setIsPlaying(false);
+      setPreviewLimitReached(true);
+    } else {
+      setPreviewLimitReached(false);
+    }
     audioRef.current.currentTime = newTime;
     setCurrentTime(newTime);
   }, []);
@@ -293,6 +353,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         volume,
         playbackRate,
         isExpanded,
+        previewLimitReached,
         playSession,
         togglePlay,
         seekTo,

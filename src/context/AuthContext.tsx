@@ -62,15 +62,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       if (docSnap.exists()) {
         const data = docSnap.data();
-        const rawSub = data.estado_suscripcion || data.estado || 'inactiva';
+        const rawSub = data.subscriptionStatus || data.estado_suscripcion || data.estado || 'inactiva';
         const normalizedSub: EstadoSuscripcion = isSubscriptionActive(rawSub) ? 'activa' : 'inactiva';
 
         const effectiveRole: RolUsuario = isOwner ? 'admin' : (data.rol || 'user');
         const effectiveSub: EstadoSuscripcion = isOwner ? 'activa' : normalizedSub;
+        const effectiveSubId = data.subscriptionId || data.id_suscripcion_mercadopago || null;
 
         // Si es el dueño y en Firestore no figuraba como admin, persistirlo automáticamente
-        if (isOwner && (data.rol !== 'admin' || data.estado_suscripcion !== 'activa')) {
-          await setDoc(userDocRef, { rol: 'admin', estado_suscripcion: 'activa' }, { merge: true });
+        if (isOwner && (data.rol !== 'admin' || data.estado_suscripcion !== 'activa' || data.subscriptionStatus !== 'active')) {
+          await setDoc(
+            userDocRef,
+            { rol: 'admin', estado_suscripcion: 'activa', subscriptionStatus: 'active' },
+            { merge: true }
+          );
         }
 
         const u: Usuario = {
@@ -78,8 +83,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           email: data.email || email,
           nombre_completo: data.nombre_completo || email.split('@')[0],
           estado_suscripcion: effectiveSub,
+          subscriptionStatus: effectiveSub === 'activa' ? 'active' : 'inactive',
           rol: effectiveRole,
-          id_suscripcion_mercadopago: data.id_suscripcion_mercadopago || null,
+          id_suscripcion_mercadopago: effectiveSubId,
+          subscriptionId: effectiveSubId,
           created_at: data.created_at || new Date().toISOString(),
           updated_at: data.updated_at || new Date().toISOString(),
         };
@@ -93,6 +100,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           email,
           nombre_completo: email.split('@')[0],
           estado_suscripcion: isOwner ? 'activa' : 'inactiva',
+          subscriptionStatus: isOwner ? 'active' : 'inactive',
           rol: isOwner ? 'admin' : 'user',
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
@@ -199,6 +207,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         email,
         nombre_completo: nombre,
         estado_suscripcion: 'inactiva' as EstadoSuscripcion,
+        subscriptionStatus: 'inactive',
         rol: 'user' as RolUsuario,
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
