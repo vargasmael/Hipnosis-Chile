@@ -20,10 +20,14 @@ import {
 } from 'lucide-react';
 
 export default function DashboardPage() {
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
   const [categories, setCategories] = useState<Categoria[]>([]);
   const [sessions, setSessions] = useState<Sesion[]>([]);
   const [loadingData, setLoadingData] = useState(true);
+
+  useEffect(() => {
+    refreshUser();
+  }, []);
 
   useEffect(() => {
     async function loadData() {

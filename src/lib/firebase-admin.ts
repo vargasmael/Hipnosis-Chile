@@ -72,6 +72,21 @@ export async function updateUserSubscriptionInFirestore(
     payload.id_suscripcion_mercadopago = params.subscriptionId;
   }
 
-  // Colección principal de la plataforma ('usuarios')
+  // Colección principal de la plataforma ('usuarios') con merge: true para no fallar si el doc no existe
   await db.collection('usuarios').doc(userId).set(payload, { merge: true });
+}
+
+export async function findUserIdByEmail(email: string): Promise<string | null> {
+  if (!email) return null;
+  const db = getAdminDb();
+  const snap = await db
+    .collection('usuarios')
+    .where('email', '==', email.trim())
+    .limit(1)
+    .get();
+
+  if (!snap.empty) {
+    return snap.docs[0].id;
+  }
+  return null;
 }
