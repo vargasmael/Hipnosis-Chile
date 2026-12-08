@@ -22,7 +22,7 @@ export async function createMonthlySubscription({
   planPrice = Number(process.env.MERCADO_PAGO_PLAN_PRICE) || 9990,
   planTitle = process.env.MERCADO_PAGO_PLAN_TITLE || 'Membresía Mensual Hipnosis Chile',
 }: CreateSubscriptionParams): Promise<{ initPoint: string; id: string }> {
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, '') || 'http://localhost:3000';
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, '') || 'https://www.reprogramamente.com';
   const returnUrl = backUrl || `${appUrl}/suscripcion/exito`;
 
   // Si no hay token de Mercado Pago configurado, retornamos modo demo/sandbox

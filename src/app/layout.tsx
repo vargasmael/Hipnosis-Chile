@@ -7,11 +7,20 @@ import { FloatingPlayer } from '@/components/player/FloatingPlayer';
 import { BottomNav } from '@/components/navigation/BottomNav';
 
 export const metadata: Metadata = {
+  metadataBase: new URL('https://www.reprogramamente.com'),
   title: 'Re-Programa - Plataforma de Streaming de Bienestar e Hipnosis',
   description:
     'Tu refugio privado para calmar la mente, disolver el estrés y volver a dormir en paz.',
   keywords: ['re-programa', 'hipnosis clínica', 'sueño profundo', 'ansiedad', 'estrés', 'bienestar mental'],
   applicationName: 'Re-Programa',
+  openGraph: {
+    url: 'https://www.reprogramamente.com',
+    siteName: 'Re-Programa',
+    title: 'Re-Programa - Plataforma de Streaming de Bienestar e Hipnosis',
+    description:
+      'Tu refugio privado para calmar la mente, disolver el estrés y volver a dormir en paz.',
+    type: 'website',
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: 'black-translucent',

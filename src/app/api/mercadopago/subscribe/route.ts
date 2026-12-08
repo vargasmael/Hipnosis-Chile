@@ -23,6 +23,11 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const origin =
+      req.headers.get('origin')?.replace(/\/$/, '') ||
+      process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, '') ||
+      'https://www.reprogramamente.com';
+
     const mpResponse = await fetch(`${MP_API_BASE}/preapproval`, {
       method: 'POST',
       headers: {
@@ -39,7 +44,7 @@ export async function POST(req: NextRequest) {
           transaction_amount: 9990,
           currency_id: 'CLP',
         },
-        back_url: 'https://hipnosis-chile.vercel.app/dashboard',
+        back_url: `${origin}/dashboard`,
       }),
     });
 
