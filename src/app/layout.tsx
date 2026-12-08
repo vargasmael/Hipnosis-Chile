@@ -8,18 +8,34 @@ import { BottomNav } from '@/components/navigation/BottomNav';
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://www.reprogramamente.com'),
-  title: 'Re-Programa - Plataforma de Streaming de Bienestar e Hipnosis',
+  title: 'Re-Programa — Tu Refugio Mental | Bienestar e Hipnosis',
   description:
-    'Tu refugio privado para calmar la mente, disolver el estrés y volver a dormir en paz.',
+    'Tu refugio privado de bienestar mental e hipnosis clínica para calmar la mente, disolver el estrés y volver a dormir en paz.',
   keywords: ['re-programa', 'hipnosis clínica', 'sueño profundo', 'ansiedad', 'estrés', 'bienestar mental'],
-  applicationName: 'Re-Programa',
+  applicationName: 'Re-Programa — Tu Refugio Mental',
   openGraph: {
     url: 'https://www.reprogramamente.com',
-    siteName: 'Re-Programa',
-    title: 'Re-Programa - Plataforma de Streaming de Bienestar e Hipnosis',
+    siteName: 'Re-Programa — Tu Refugio Mental',
+    title: 'Re-Programa — Tu Refugio Mental',
     description:
-      'Tu refugio privado para calmar la mente, disolver el estrés y volver a dormir en paz.',
+      'Sesiones guiadas de hipnosis clínica y bienestar mental para calmar la mente, aliviar la ansiedad y dormir profundamente.',
+    locale: 'es_CL',
     type: 'website',
+    images: [
+      {
+        url: '/og-image.png',
+        width: 1200,
+        height: 630,
+        alt: 'Re-Programa — Tu Refugio Mental',
+      },
+    ],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Re-Programa — Tu Refugio Mental',
+    description:
+      'Sesiones guiadas de hipnosis clínica y bienestar mental para calmar la mente, aliviar la ansiedad y dormir profundamente.',
+    images: ['/og-image.png'],
   },
   appleWebApp: {
     capable: true,

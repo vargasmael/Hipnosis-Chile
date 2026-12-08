@@ -6,6 +6,9 @@ export async function middleware(request: NextRequest) {
   // 1. Rutas públicas que no requieren ninguna autenticación
   const isPublicRoute =
     pathname === '/' ||
+    pathname === '/robots.txt' ||
+    pathname === '/sitemap.xml' ||
+    pathname === '/og-image.png' ||
     pathname.startsWith('/login') ||
     pathname.startsWith('/registro') ||
     pathname.startsWith('/suscripcion') ||
@@ -64,6 +67,6 @@ export const config = {
     /*
      * Aplica el middleware a todas las rutas excepto archivos estáticos
      */
-    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+    '/((?!_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
   ],
 };
