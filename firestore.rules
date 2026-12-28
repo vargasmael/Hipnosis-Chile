@@ -8,11 +8,15 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    // Administradores maestros por correo (sin costo de lectura en Firestore)
+    // Administradores maestros por correo (sin costo de lectura en Firestore).
+    // El segundo exige correo verificado para que nadie lo use con solo registrarlo.
     function isMasterAdmin() {
       return isAuthenticated() && (
         request.auth.token.email == 'vargasmael@gmail.com' ||
-        request.auth.token.email == 'admin@re-programa.cl'
+        (
+          request.auth.token.email == 'admin@re-programa.cl' &&
+          request.auth.token.email_verified == true
+        )
       );
     }
 
@@ -93,10 +97,17 @@ service cloud.firestore {
       allow read: if isAuthenticated() && (
         resource == null || resource.data.id_usuario == request.auth.uid || isAdmin()
       );
-      allow write: if isAuthenticated() && (
-        (request.resource != null && request.resource.data.id_usuario == request.auth.uid) ||
-        (resource != null && resource.data.id_usuario == request.auth.uid) ||
-        isAdmin()
+      allow create: if isAuthenticated() && (
+        request.resource.data.id_usuario == request.auth.uid || isAdmin()
+      );
+      allow update: if isAuthenticated() && (
+        (
+          resource.data.id_usuario == request.auth.uid &&
+          request.resource.data.id_usuario == request.auth.uid
+        ) || isAdmin()
+      );
+      allow delete: if isAuthenticated() && (
+        resource.data.id_usuario == request.auth.uid || isAdmin()
       );
     }
   }

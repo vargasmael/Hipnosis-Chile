@@ -1,6 +1,7 @@
 import { getApps, initializeApp, cert, App } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
+import { isMasterAdmin } from '@/lib/masterAdmin';
 
 function getAdminApp(): App {
   const existingApps = getApps();
@@ -56,13 +57,10 @@ export function getAdminAuth() {
   return getAuth(getAdminApp());
 }
 
-// Mismos correos que isMasterAdmin() en firestore.rules
-const MASTER_ADMIN_EMAILS = ['vargasmael@gmail.com', 'admin@re-programa.cl'];
-
 /**
  * Crea el perfil si no existe y completa los campos que falten.
  * Nunca cambia el rol ni la suscripción que ya tenga un usuario, salvo los
- * administradores maestros con correo verificado, que quedan como admin activo.
+ * administradores maestros, que quedan como admin activo.
  */
 export async function ensureUserProfile(
   user: { uid: string; email: string; emailVerified: boolean; name: string | null },
@@ -70,8 +68,7 @@ export async function ensureUserProfile(
 ) {
   const db = getAdminDb();
   const ref = db.collection('usuarios').doc(user.uid);
-  const isMaster =
-    user.emailVerified && MASTER_ADMIN_EMAILS.includes(user.email.toLowerCase().trim());
+  const isMaster = isMasterAdmin(user.email, user.emailVerified);
 
   await db.runTransaction(async (tx) => {
     const data = (await tx.get(ref)).data() || {};

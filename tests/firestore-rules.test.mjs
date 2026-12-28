@@ -105,12 +105,35 @@ test('no escribe ni borra perfiles ajenos, ni borra el suyo', async () => {
 });
 
 test('un administrador lista y modifica todo', async () => {
-  const porCorreo = env.authenticatedContext('m', { email: 'admin@re-programa.cl' }).firestore();
+  const porCorreo = env.authenticatedContext('m', { email: 'admin@re-programa.cl', email_verified: true }).firestore();
   for (const db of [as('jefa'), porCorreo]) {
     await assertSucceeds(getDocs(collection(db, 'usuarios')));
     await assertSucceeds(updateDoc(perfil(db, 'ana'), PROTECTED));
     await assertSucceeds(getDoc(perfil(db, 'beto')));
   }
+});
+
+test('el correo de administrador sin verificar no da permisos', async () => {
+  const db = env.authenticatedContext('intruso', { email: 'admin@re-programa.cl', email_verified: false }).firestore();
+  await assertFails(getDocs(collection(db, 'usuarios')));
+  await assertFails(updateDoc(perfil(db, 'ana'), { nombre_completo: 'X' }));
+  await assertFails(setDoc(doc(db, 'sesiones', 's1'), { titulo: 'x' }));
+});
+
+test('el dueño es administrador aunque su correo no esté verificado', async () => {
+  const db = env.authenticatedContext('d', { email: 'vargasmael@gmail.com', email_verified: false }).firestore();
+  await assertSucceeds(getDocs(collection(db, 'usuarios')));
+  await assertSucceeds(setDoc(doc(db, 'sesiones', 's1'), { titulo: 'x' }));
+});
+
+test('no toma ni toca el progreso de otra persona', async () => {
+  const ref = (uid) => doc(as(uid), 'progreso_favoritos', 'ana_s1');
+  await assertSucceeds(setDoc(ref('ana'), { id_usuario: 'ana', completado: false }));
+  await assertSucceeds(updateDoc(ref('ana'), { completado: true }));
+  await assertFails(setDoc(ref('beto'), { id_usuario: 'beto' }));
+  await assertFails(updateDoc(ref('ana'), { id_usuario: 'beto' }));
+  await assertFails(deleteDoc(ref('beto')));
+  await assertSucceeds(deleteDoc(ref('ana')));
 });
 
 test('catálogo y progreso siguen funcionando', async () => {

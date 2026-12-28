@@ -1,8 +1,11 @@
 import { NextRequest } from 'next/server';
-import { getAdminAuth } from '@/lib/firebase-admin';
+import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
+import { isMasterAdmin } from '@/lib/masterAdmin';
 
 export class AuthError extends Error {
-  readonly status = 401;
+  constructor(message: string, readonly status: 401 | 403 = 401) {
+    super(message);
+  }
 }
 
 export interface VerifiedUser {
@@ -37,4 +40,18 @@ export async function requireUser(req: NextRequest): Promise<VerifiedUser> {
     console.warn('[Auth] ID token rechazado:', (err as { code?: string })?.code);
     throw new AuthError('Tu sesión no es válida o expiró. Vuelve a iniciar sesión.');
   }
+}
+
+/**
+ * Igual que requireUser, pero exige rol de administrador.
+ */
+export async function requireAdmin(req: NextRequest): Promise<VerifiedUser> {
+  const user = await requireUser(req);
+  if (isMasterAdmin(user.email, user.emailVerified)) return user;
+
+  const profile = await getAdminDb().collection('usuarios').doc(user.uid).get();
+  if (profile.data()?.rol !== 'admin') {
+    throw new AuthError('Solo un administrador puede realizar esta acción.', 403);
+  }
+  return user;
 }

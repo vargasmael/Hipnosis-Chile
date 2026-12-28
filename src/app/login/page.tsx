@@ -15,7 +15,7 @@ function LoginForm() {
   const searchParams = useSearchParams();
   const redirectTo = searchParams.get('redirect');
 
-  const { refreshUser, setDemoUser } = useAuth();
+  const { refreshUser } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -55,26 +55,6 @@ function LoginForm() {
         router.push('/suscripcion');
       }
     } catch (err: any) {
-      // Soporte rápido para testing
-      if (email.includes('admin')) {
-        setDemoUser('activa', 'admin');
-        setLoading(false);
-        router.push('/dashboard');
-        return;
-      }
-      if (email.includes('activo') || email.includes('suscriptor')) {
-        setDemoUser('activa', 'user');
-        setLoading(false);
-        router.push('/dashboard');
-        return;
-      }
-      if (email.includes('inactivo')) {
-        setDemoUser('inactiva', 'user');
-        setLoading(false);
-        router.push('/suscripcion');
-        return;
-      }
-
       let msg = err?.message || 'Error al iniciar sesión con Firebase';
       if (err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password' || err.code === 'auth/user-not-found') {
         msg = 'Correo o contraseña incorrectos.';
@@ -83,15 +63,6 @@ function LoginForm() {
       }
       setErrorMsg(msg);
       setLoading(false);
-    }
-  };
-
-  const handleQuickDemo = (role: 'user' | 'admin', sub: 'activa' | 'inactiva' = 'activa') => {
-    setDemoUser(sub, role);
-    if (sub === 'activa') {
-      router.push(role === 'admin' ? '/admin' : '/dashboard');
-    } else {
-      router.push('/suscripcion');
     }
   };
 
@@ -167,36 +138,6 @@ function LoginForm() {
             <ArrowRight className="w-4 h-4" />
           </button>
         </form>
-
-        {/* Acceso rápido de prueba */}
-        <div className="pt-4 border-t border-[#2d2220] text-center space-y-2.5">
-          <span className="text-[11px] text-[#7d6f6b] block">
-            Acceso Rápido para Demostración:
-          </span>
-          <div className="flex items-center justify-center gap-2">
-            <button
-              type="button"
-              onClick={() => handleQuickDemo('user', 'activa')}
-              className="px-3 py-1.5 rounded-full bg-[#140f0e] hover:bg-[#251d1c] text-[#b98d76] text-xs font-medium border border-[#332623] transition-colors"
-            >
-              Suscriptor Activo
-            </button>
-            <button
-              type="button"
-              onClick={() => handleQuickDemo('user', 'inactiva')}
-              className="px-3 py-1.5 rounded-full bg-[#140f0e] hover:bg-[#251d1c] text-[#a89b97] text-xs font-medium border border-[#332623] transition-colors"
-            >
-              Inactivo
-            </button>
-            <button
-              type="button"
-              onClick={() => handleQuickDemo('admin', 'activa')}
-              className="px-3 py-1.5 rounded-full bg-[#140f0e] hover:bg-[#251d1c] text-[#d8aba1] text-xs font-medium border border-[#332623] transition-colors"
-            >
-              Administrador
-            </button>
-          </div>
-        </div>
       </div>
 
       <div className="text-center text-xs text-[#a89b97]">
