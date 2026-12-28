@@ -11,7 +11,7 @@ import {
   XCircle,
   Shield,
 } from 'lucide-react';
-import { Usuario, EstadoSuscripcion, RolUsuario } from '@/types/database';
+import { Usuario, EstadoSuscripcion, RolUsuario, isSubscriptionActive } from '@/types/database';
 
 export default function AdminUsuariosPage() {
   const [users, setUsers] = useState<Usuario[]>([]);
@@ -60,6 +60,8 @@ export default function AdminUsuariosPage() {
     try {
       await updateDoc(doc(db, 'usuarios', userId), {
         estado_suscripcion: newStatus,
+        // La app da prioridad a subscriptionStatus: mantener ambos en sincronía
+        subscriptionStatus: isSubscriptionActive(newStatus) ? 'active' : 'inactive',
         updated_at: new Date().toISOString(),
       });
       setUsers((prev) =>

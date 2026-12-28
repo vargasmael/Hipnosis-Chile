@@ -1,5 +1,7 @@
 import { getApps, initializeApp, cert, App } from 'firebase-admin/app';
+import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
+import { isMasterAdmin } from '@/lib/masterAdmin';
 
 function getAdminApp(): App {
   const existingApps = getApps();
@@ -49,6 +51,66 @@ function getAdminApp(): App {
 export function getAdminDb() {
   const app = getAdminApp();
   return getFirestore(app);
+}
+
+export function getAdminAuth() {
+  return getAuth(getAdminApp());
+}
+
+/**
+ * Crea el perfil si no existe y completa los campos que falten.
+ * Nunca cambia el rol ni la suscripción que ya tenga un usuario, salvo los
+ * administradores maestros, que quedan como admin activo.
+ */
+export async function ensureUserProfile(
+  user: { uid: string; email: string; emailVerified: boolean; name: string | null },
+  nombre?: string
+) {
+  const db = getAdminDb();
+  const ref = db.collection('usuarios').doc(user.uid);
+  const isMaster = isMasterAdmin(user.email, user.emailVerified);
+
+  await db.runTransaction(async (tx) => {
+    const data = (await tx.get(ref)).data() || {};
+    const now = new Date().toISOString();
+    const defaults: Record<string, unknown> = {
+      uid: user.uid,
+      id: user.uid,
+      email: user.email,
+      nombre_completo: user.name || user.email.split('@')[0],
+      rol: 'user',
+      created_at: now,
+    };
+    // Si ya hay algún dato de suscripción (p. ej. del webhook), se respeta tal cual
+    if (!data.subscriptionStatus && !data.estado_suscripcion && !data.estado) {
+      defaults.estado_suscripcion = 'inactiva';
+      defaults.subscriptionStatus = 'inactive';
+    }
+
+    const changes: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(defaults)) {
+      if (data[key] === undefined) changes[key] = value;
+    }
+    if (nombre && data.nombre_completo !== nombre) changes.nombre_completo = nombre;
+    if (isMaster) {
+      const master = { rol: 'admin', estado_suscripcion: 'activa', subscriptionStatus: 'active' };
+      for (const [key, value] of Object.entries(master)) {
+        if (data[key] !== value) changes[key] = value;
+      }
+    }
+
+    if (Object.keys(changes).length > 0) {
+      tx.set(ref, { ...changes, updated_at: now }, { merge: true });
+    }
+  });
+}
+
+/**
+ * ID de la suscripción de Mercado Pago guardada en el perfil del usuario.
+ */
+export async function getUserSubscriptionId(userId: string): Promise<string | null> {
+  const data = (await getAdminDb().collection('usuarios').doc(userId).get()).data();
+  return data?.subscriptionId || data?.id_suscripcion_mercadopago || null;
 }
 
 export async function updateUserSubscriptionInFirestore(

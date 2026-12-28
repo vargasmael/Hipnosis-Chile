@@ -25,11 +25,9 @@ import Link from 'next/link';
 
 export default function PerfilPage() {
   const router = useRouter();
-  const { user, signOut, setDemoUser } = useAuth();
+  const { user, signOut } = useAuth();
   const [favoriteSessions, setFavoriteSessions] = useState<Sesion[]>([]);
   const [loadingFavorites, setLoadingFavorites] = useState(true);
-  const [showCancelModal, setShowCancelModal] = useState(false);
-  const [cancelling, setCancelling] = useState(false);
 
   useEffect(() => {
     async function loadFavs() {
@@ -63,15 +61,6 @@ export default function PerfilPage() {
   }
 
   const isActiva = isSubscriptionActive(user.subscriptionStatus || user.estado_suscripcion);
-
-  const handleCancelSubscription = () => {
-    setCancelling(true);
-    setTimeout(() => {
-      setDemoUser('inactiva', user.rol);
-      setCancelling(false);
-      setShowCancelModal(false);
-    }, 800);
-  };
 
   return (
     <div className="min-h-screen pb-36 pt-6 px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto w-full space-y-8 font-sans-persona">
@@ -229,33 +218,6 @@ export default function PerfilPage() {
           Cerrar Sesión
         </button>
       </div>
-
-      {/* Modal de Cancelación de Suscripción */}
-      {showCancelModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-md p-6 sm:p-8 rounded-3xl bg-[#1e1716] border border-[#3b2c29] shadow-2xl space-y-4">
-            <h3 className="font-serif-persona text-xl text-[#fbf7f4]">¿Deseas pausar tu membresía?</h3>
-            <p className="text-xs text-[#c7b9b4] leading-relaxed font-light">
-              Al cancelar, mantendrás acceso hasta el final de tu ciclo de facturación. No se te volverán a cobrar $9.990 CLP el próximo mes.
-            </p>
-            <div className="flex items-center justify-end gap-3 pt-4 border-t border-[#2d2220]">
-              <button
-                onClick={() => setShowCancelModal(false)}
-                className="px-4 py-2 rounded-full bg-[#140f0e] text-xs text-[#ece5e2] hover:bg-[#251d1c] border border-[#3b2c29]"
-              >
-                Mantener mi membresía
-              </button>
-              <button
-                onClick={handleCancelSubscription}
-                disabled={cancelling}
-                className="px-4 py-2 rounded-full bg-red-600/90 hover:bg-red-500 text-white font-medium text-xs transition-colors"
-              >
-                {cancelling ? 'Cancelando...' : 'Confirmar Cancelación'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

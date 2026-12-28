@@ -25,13 +25,8 @@ export async function createMonthlySubscription({
   const appUrl = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, '') || 'https://www.reprogramamente.com';
   const returnUrl = backUrl || `${appUrl}/suscripcion/exito`;
 
-  // Si no hay token de Mercado Pago configurado, retornamos modo demo/sandbox
-  if (!accessToken || accessToken.startsWith('TEST-0000000000000000')) {
-    console.warn('[MercadoPago] Usando modo demo de suscripción (sin credenciales reales).');
-    return {
-      initPoint: `${appUrl}/suscripcion/demo-checkout?userId=${encodeURIComponent(userId)}&email=${encodeURIComponent(userEmail)}`,
-      id: `demo_sub_${Date.now()}`,
-    };
+  if (!accessToken) {
+    throw new Error('MP_ACCESS_TOKEN no está configurado en el servidor.');
   }
 
   try {
@@ -57,27 +52,6 @@ export async function createMonthlySubscription({
     };
   } catch (error: any) {
     console.error('Error creando suscripción en Mercado Pago:', error?.message || error);
-    // Fallback gracioso para desarrollo
-    return {
-      initPoint: `${appUrl}/suscripcion/demo-checkout?userId=${encodeURIComponent(userId)}&email=${encodeURIComponent(userEmail)}`,
-      id: `fallback_${Date.now()}`,
-    };
-  }
-}
-
-/**
- * Consulta el estado de una suscripción en Mercado Pago
- */
-export async function getSubscriptionStatus(subscriptionId: string) {
-  if (!accessToken || subscriptionId.startsWith('demo_')) {
-    return { status: 'authorized', external_reference: '' };
-  }
-
-  try {
-    const response = await preApprovalClient.get({ id: subscriptionId });
-    return response;
-  } catch (err) {
-    console.error('Error obteniendo estado de suscripción:', err);
-    return null;
+    throw new Error('No se pudo crear la suscripción en Mercado Pago.');
   }
 }

@@ -8,11 +8,15 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    // Administradores maestros por correo (sin costo de lectura en Firestore)
+    // Administradores maestros por correo (sin costo de lectura en Firestore).
+    // El segundo exige correo verificado para que nadie lo use con solo registrarlo.
     function isMasterAdmin() {
       return isAuthenticated() && (
         request.auth.token.email == 'vargasmael@gmail.com' ||
-        request.auth.token.email == 'admin@re-programa.cl'
+        (
+          request.auth.token.email == 'admin@re-programa.cl' &&
+          request.auth.token.email_verified == true
+        )
       );
     }
 
@@ -21,7 +25,7 @@ service cloud.firestore {
       return isMasterAdmin() || (
         isAuthenticated() &&
         exists(/databases/$(database)/documents/usuarios/$(request.auth.uid)) &&
-        get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.rol == 'admin'
+        get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.get('rol', 'user') == 'admin'
       );
     }
 
@@ -29,14 +33,44 @@ service cloud.firestore {
       return isAuthenticated() && request.auth.uid == userId;
     }
 
+    // Campos que solo escriben el servidor (firebase-admin) o un administrador.
+    // 'estado' es el nombre antiguo de estado_suscripcion y la app aún lo lee.
+    function protectedProfileFields() {
+      return [
+        'rol',
+        'estado_suscripcion',
+        'subscriptionStatus',
+        'id_suscripcion_mercadopago',
+        'subscriptionId',
+        'estado'
+      ];
+    }
+
+    // El correo del perfil debe ser el de la cuenta: el webhook de Mercado Pago
+    // busca usuarios por correo cuando el pago no trae external_reference.
+    function hasOwnEmail() {
+      return request.resource.data.get('email', null) == request.auth.token.get('email', null);
+    }
+
     // 1. Colección de Usuarios
     match /usuarios/{userId} {
-      // Lectura permitida a usuarios autenticados
-      allow read: if isAuthenticated();
-      // Creación: El usuario para su propio perfil o un administrador
-      allow create: if isAuthenticated() && (isOwner(userId) || isAdmin());
-      // Actualización: El propio usuario o un administrador
-      allow update: if isAuthenticated() && (isOwner(userId) || isAdmin());
+      // Lectura: solo el propio perfil; los administradores, todos
+      allow read: if isOwner(userId) || isAdmin();
+      // Creación: el propio perfil sin campos protegidos, o un administrador
+      allow create: if (
+        isOwner(userId) &&
+        !request.resource.data.keys().hasAny(protectedProfileFields()) &&
+        hasOwnEmail()
+      ) || isAdmin();
+      // Actualización: el propio perfil sin tocar (ni borrar) campos protegidos, o un administrador
+      allow update: if (
+        isOwner(userId) &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(protectedProfileFields()) &&
+        (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['email']) ||
+          hasOwnEmail()
+        )
+      ) || isAdmin();
       // Eliminación: Exclusivo de administradores
       allow delete: if isAdmin();
     }
@@ -63,10 +97,17 @@ service cloud.firestore {
       allow read: if isAuthenticated() && (
         resource == null || resource.data.id_usuario == request.auth.uid || isAdmin()
       );
-      allow write: if isAuthenticated() && (
-        (request.resource != null && request.resource.data.id_usuario == request.auth.uid) ||
-        (resource != null && resource.data.id_usuario == request.auth.uid) ||
-        isAdmin()
+      allow create: if isAuthenticated() && (
+        request.resource.data.id_usuario == request.auth.uid || isAdmin()
+      );
+      allow update: if isAuthenticated() && (
+        (
+          resource.data.id_usuario == request.auth.uid &&
+          request.resource.data.id_usuario == request.auth.uid
+        ) || isAdmin()
+      );
+      allow delete: if isAuthenticated() && (
+        resource.data.id_usuario == request.auth.uid || isAdmin()
       );
     }
   }

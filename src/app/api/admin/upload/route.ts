@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { uploadToR2 } from '@/lib/r2/client';
+import { AuthError, requireAdmin } from '@/lib/server-auth';
 
 export async function POST(req: NextRequest) {
   try {
+    await requireAdmin(req);
     const formData = await req.formData();
     const file = formData.get('file') as File | null;
     const folder = (formData.get('folder') as string) || 'media';
@@ -32,6 +34,9 @@ export async function POST(req: NextRequest) {
       });
     }
   } catch (error: any) {
+    if (error instanceof AuthError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
     console.error('Error subiendo archivo a Cloudflare R2:', error);
     return NextResponse.json(
       { error: error?.message || 'Error al procesar la subida del archivo' },

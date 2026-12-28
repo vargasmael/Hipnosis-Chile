@@ -1,18 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { updateUserSubscriptionInFirestore } from '@/lib/firebase-admin';
+import { getUserSubscriptionId, updateUserSubscriptionInFirestore } from '@/lib/firebase-admin';
+import { AuthError, requireUser } from '@/lib/server-auth';
 
 const MP_API_BASE = 'https://api.mercadopago.com';
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
-    const userId: string | undefined = body.userId;
-    const subscriptionId: string | undefined = body.subscriptionId;
+    const { uid: userId } = await requireUser(req);
+    const subscriptionId = await getUserSubscriptionId(userId);
 
-    if (!userId || !subscriptionId) {
+    if (!subscriptionId) {
       return NextResponse.json(
-        { error: 'userId y subscriptionId son requeridos para cancelar la suscripción.' },
-        { status: 400 }
+        { error: 'No se encontró una suscripción de Mercado Pago vinculada a tu cuenta.' },
+        { status: 404 }
       );
     }
 
@@ -24,7 +24,31 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const mpResponse = await fetch(`${MP_API_BASE}/preapproval/${encodeURIComponent(subscriptionId)}`, {
+    const preapprovalUrl = `${MP_API_BASE}/preapproval/${encodeURIComponent(subscriptionId)}`;
+
+    // El ID pudo guardarse desde el cliente antes de cerrar las reglas: confirmar con
+    // Mercado Pago que la suscripción es de este usuario antes de cancelarla.
+    const currentResponse = await fetch(preapprovalUrl, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      cache: 'no-store',
+    });
+    const current = await currentResponse.json().catch(() => ({}));
+    if (!currentResponse.ok) {
+      console.error(`[MP Cancel] Error consultando preapproval/${subscriptionId}:`, current);
+      return NextResponse.json(
+        { error: 'No se pudo consultar la suscripción en Mercado Pago.' },
+        { status: 502 }
+      );
+    }
+    if (current.external_reference && current.external_reference !== userId) {
+      console.error(`[MP Cancel] preapproval/${subscriptionId} no pertenece al usuario ${userId}`);
+      return NextResponse.json(
+        { error: 'Esta suscripción no pertenece a tu cuenta.' },
+        { status: 403 }
+      );
+    }
+
+    const mpResponse = await fetch(preapprovalUrl, {
       method: 'PUT',
       headers: {
         Authorization: `Bearer ${accessToken}`,
@@ -57,6 +81,9 @@ export async function POST(req: NextRequest) {
       subscriptionId,
     });
   } catch (error: any) {
+    if (error instanceof AuthError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
     console.error('[MP Cancel] Error interno:', error);
     return NextResponse.json(
       { error: error?.message || 'Error interno al cancelar la suscripción.' },

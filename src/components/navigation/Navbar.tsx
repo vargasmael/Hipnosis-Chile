@@ -20,7 +20,7 @@ import {
 export function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, signOut, setDemoUser } = useAuth();
+  const { user, signOut } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
   const [userDropdown, setUserDropdown] = useState(false);
 
@@ -32,12 +32,7 @@ export function Navbar() {
   const isPublicPage = pathname === '/' || pathname === '/login' || pathname === '/registro';
   if (pathname.startsWith('/admin')) return null;
 
-  const isAdmin = Boolean(
-    user &&
-      (user.rol === 'admin' ||
-        user.email?.toLowerCase().trim() === 'vargasmael@gmail.com' ||
-        user.email?.toLowerCase().trim() === 'admin@re-programa.cl')
-  );
+  const isAdmin = user?.rol === 'admin';
 
   return (
     <header className="sticky top-0 z-30 w-full bg-[#140f0e]/90 backdrop-blur-md border-b border-[#2d2220]">

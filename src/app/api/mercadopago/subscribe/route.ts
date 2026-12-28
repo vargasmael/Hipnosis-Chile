@@ -1,16 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { AuthError, requireUser } from '@/lib/server-auth';
 
 const MP_API_BASE = 'https://api.mercadopago.com';
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
-    const userId: string | undefined = body.userId;
-    const email: string | undefined = body.email || body.userEmail;
+    const { uid: userId, email } = await requireUser(req);
 
-    if (!userId || !email) {
+    if (!email) {
       return NextResponse.json(
-        { error: 'userId y email son requeridos para crear la suscripción.' },
+        { error: 'Tu cuenta no tiene un correo asociado para crear la suscripción.' },
         { status: 400 }
       );
     }
@@ -67,6 +66,9 @@ export async function POST(req: NextRequest) {
       id: mpData.id,
     });
   } catch (error: any) {
+    if (error instanceof AuthError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
     console.error('[MercadoPago Subscribe] Error interno:', error);
     return NextResponse.json(
       { error: error?.message || 'Error interno al procesar la suscripción.' },

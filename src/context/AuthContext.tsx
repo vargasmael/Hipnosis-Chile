@@ -9,7 +9,9 @@ import {
   signOut as firebaseSignOut,
   updateProfile,
 } from 'firebase/auth';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { doc, getDoc } from 'firebase/firestore';
+import { ensureProfile } from '@/lib/authFetch';
+import { isMasterAdmin } from '@/lib/masterAdmin';
 import { Usuario, EstadoSuscripcion, RolUsuario, isSubscriptionActive } from '@/types/database';
 
 interface AuthContextType {
@@ -19,23 +21,15 @@ interface AuthContextType {
   signUp: (email: string, pass: string, nombre: string) => Promise<{ error?: string }>;
   signOut: () => Promise<void>;
   refreshUser: () => Promise<void>;
-  setDemoUser: (estado: EstadoSuscripcion, rol?: RolUsuario) => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-export function isMasterAdminEmail(email?: string | null): boolean {
-  if (!email) return false;
-  const clean = email.toLowerCase().trim();
-  return clean === 'vargasmael@gmail.com' || clean === 'admin@re-programa.cl';
-}
-
 function syncUserCookies(u: Usuario | null) {
   if (typeof document === 'undefined') return;
   if (u) {
-    const isOwner = isMasterAdminEmail(u.email);
-    const effectiveRole = isOwner ? 'admin' : (u.rol || 'user');
-    const subStatus = isOwner ? 'activa' : (isSubscriptionActive(u.estado_suscripcion) ? 'activa' : (u.estado_suscripcion || 'inactiva'));
+    const effectiveRole = u.rol || 'user';
+    const subStatus = isSubscriptionActive(u.estado_suscripcion) ? 'activa' : (u.estado_suscripcion || 'inactiva');
     document.cookie = `reprograma_auth=true; path=/; max-age=2592000; SameSite=Lax`;
     document.cookie = `reprograma_sub=${subStatus}; path=/; max-age=2592000; SameSite=Lax`;
     document.cookie = `reprograma_role=${effectiveRole}; path=/; max-age=2592000; SameSite=Lax`;
@@ -58,7 +52,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const userDocRef = doc(db, 'usuarios', uid);
       const docSnap = await getDoc(userDocRef);
-      const isOwner = isMasterAdminEmail(email);
+      const isOwner = isMasterAdmin(email, auth.currentUser?.emailVerified);
 
       if (docSnap.exists()) {
         const data = docSnap.data();
@@ -71,11 +65,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         // Si es el dueño y en Firestore no figuraba como admin, persistirlo automáticamente
         if (isOwner && (data.rol !== 'admin' || data.estado_suscripcion !== 'activa' || data.subscriptionStatus !== 'active')) {
-          await setDoc(
-            userDocRef,
-            { rol: 'admin', estado_suscripcion: 'activa', subscriptionStatus: 'active' },
-            { merge: true }
-          );
+          try {
+            await ensureProfile();
+          } catch (err) {
+            console.warn('No se pudo sincronizar el perfil de administrador:', err);
+          }
         }
 
         const u: Usuario = {
@@ -94,7 +88,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         syncUserCookies(u);
         return u;
       } else {
-        // Si el documento en Firestore aún no existe, crearlo con permisos de admin si es vargasmael@gmail.com
+        // Si el documento aún no existe, el servidor lo crea con el rol y la suscripción iniciales
         const newUserData: Usuario = {
           id: uid,
           email,
@@ -105,14 +99,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
         };
-        await setDoc(userDocRef, newUserData);
+        await ensureProfile();
         setUser(newUserData);
         syncUserCookies(newUserData);
         return newUserData;
       }
     } catch (err) {
       console.warn('Error al obtener perfil en Firestore:', err);
-      const isOwner = isMasterAdminEmail(email);
+      const isOwner = isMasterAdmin(email, auth.currentUser?.emailVerified);
       const fallbackUser: Usuario = {
         id: uid,
         email,
@@ -129,33 +123,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   useEffect(() => {
-    // Si había un demo anterior que afectaba el rol de vargasmael@gmail.com, limpiarlo
-    const savedDemo = typeof window !== 'undefined' ? localStorage.getItem('hipnosis_demo_user') : null;
-    if (savedDemo) {
-      try {
-        const parsed = JSON.parse(savedDemo);
-        if (isMasterAdminEmail(parsed.email)) {
-          parsed.rol = 'admin';
-          parsed.estado_suscripcion = 'activa';
-          localStorage.removeItem('hipnosis_demo_user');
-        }
-        setUser(parsed);
-        syncUserCookies(parsed);
-      } catch {
-        // continue
-      }
-    }
+    // Limpiar sesiones de demostración guardadas por versiones anteriores
+    localStorage.removeItem('hipnosis_demo_user');
 
     try {
       const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
         if (firebaseUser) {
           await fetchUserProfile(firebaseUser.uid, firebaseUser.email || '');
         } else {
-          // Si no hay sesión de Firebase ni demo válido
-          if (!savedDemo) {
-            setUser(null);
-            syncUserCookies(null);
-          }
+          setUser(null);
+          syncUserCookies(null);
         }
         setIsLoading(false);
       });
@@ -172,19 +149,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const u = await fetchUserProfile(userCredential.user.uid, userCredential.user.email || email);
       return { estado_suscripcion: u.estado_suscripcion };
     } catch (err: any) {
-      // Si Firebase no tiene credenciales en dev o es usuario demo:
-      if (email.includes('admin')) {
-        setDemoUser('activa', 'admin');
-        return { estado_suscripcion: 'activa' };
-      }
-      if (email.includes('activo') || email.includes('suscriptor')) {
-        setDemoUser('activa', 'user');
-        return { estado_suscripcion: 'activa' };
-      }
-      if (email.includes('inactivo')) {
-        setDemoUser('inactiva', 'user');
-        return { estado_suscripcion: 'inactiva' };
-      }
       return { error: err?.message || 'Error al iniciar sesión con Firebase' };
     }
   };
@@ -200,20 +164,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // ignore profile displayName error
       }
 
-      // Crear documento en la colección 'usuarios' con su uid, email y estado_suscripcion: "inactiva"
-      const newDoc = {
-        uid,
-        id: uid,
-        email,
-        nombre_completo: nombre,
-        estado_suscripcion: 'inactiva' as EstadoSuscripcion,
-        subscriptionStatus: 'inactive',
-        rol: 'user' as RolUsuario,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      };
-
-      await setDoc(doc(db, 'usuarios', uid), newDoc);
+      // El servidor crea el perfil con rol 'user' y suscripción inactiva
+      await ensureProfile(nombre);
 
       const u: Usuario = {
         id: uid,
@@ -221,31 +173,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         nombre_completo: nombre,
         estado_suscripcion: 'inactiva',
         rol: 'user',
-        created_at: newDoc.created_at,
-        updated_at: newDoc.updated_at,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
       };
 
       setUser(u);
       syncUserCookies(u);
       return {};
     } catch (err: any) {
-      // Fallback local en desarrollo
-      const fallbackId = `usr_${Date.now()}`;
-      const newUser: Usuario = {
-        id: fallbackId,
-        email,
-        nombre_completo: nombre,
-        estado_suscripcion: 'inactiva',
-        rol: 'user',
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      };
-      setUser(newUser);
-      syncUserCookies(newUser);
-      if (typeof window !== 'undefined') {
-        localStorage.setItem('hipnosis_demo_user', JSON.stringify(newUser));
-      }
-      return {};
+      return { error: err?.message || 'Error al procesar el registro con Firebase' };
     }
   };
 
@@ -256,9 +192,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // ignore
     }
     syncUserCookies(null);
-    if (typeof window !== 'undefined') {
-      localStorage.removeItem('hipnosis_demo_user');
-    }
     setUser(null);
   };
 
@@ -266,29 +199,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       if (auth.currentUser) {
         await fetchUserProfile(auth.currentUser.uid, auth.currentUser.email || '');
-      } else if (user?.id) {
-        await fetchUserProfile(user.id, user.email || '');
       }
     } catch (err) {
       console.warn('Error al refrescar usuario desde Firestore:', err);
-    }
-  };
-
-  const setDemoUser = (estado: EstadoSuscripcion, rol: RolUsuario = 'user') => {
-    const demo: Usuario = {
-      id: `demo_${rol}_${Date.now()}`,
-      email: `${rol === 'admin' ? 'admin' : 'suscriptor'}@reprograma.cl`,
-      nombre_completo: rol === 'admin' ? 'Administrador Re-Programa' : 'Mael Suscriptor',
-      estado_suscripcion: estado,
-      rol,
-      id_suscripcion_mercadopago: estado === 'activa' ? 'mp_sub_123456789' : null,
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    };
-    setUser(demo);
-    syncUserCookies(demo);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('hipnosis_demo_user', JSON.stringify(demo));
     }
   };
 
@@ -301,7 +214,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         signUp,
         signOut,
         refreshUser,
-        setDemoUser,
       }}
     >
       {children}
