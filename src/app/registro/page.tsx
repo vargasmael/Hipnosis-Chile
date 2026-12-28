@@ -3,9 +3,9 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { auth, db } from '@/lib/firebase';
+import { auth } from '@/lib/firebase';
+import { ensureProfile } from '@/lib/authFetch';
 import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
-import { doc, setDoc } from 'firebase/firestore';
 import { useAuth } from '@/context/AuthContext';
 import { ArrowRight, Lock, Mail, User, AlertCircle, Feather } from 'lucide-react';
 
@@ -26,7 +26,6 @@ export default function RegistroPage() {
     try {
       // 1. Crear usuario con Firebase Authentication
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
-      const uid = userCredential.user.uid;
 
       try {
         await updateProfile(userCredential.user, { displayName: nombre });
@@ -34,19 +33,13 @@ export default function RegistroPage() {
         // ignore profile display name error
       }
 
-      // 2. Crear automáticamente un documento en la colección 'usuarios' con su uid, email y estado_suscripcion: "inactiva"
-      const userDoc = {
-        uid,
-        id: uid,
-        email,
-        nombre_completo: nombre,
-        estado_suscripcion: 'inactiva',
-        rol: 'user',
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      };
-
-      await setDoc(doc(db, 'usuarios', uid), userDoc);
+      // 2. Crear el perfil en el servidor, que fija rol y suscripción iniciales.
+      // La cuenta ya existe: si esto falla, se reintenta al cargar el perfil.
+      try {
+        await ensureProfile(nombre);
+      } catch (profileErr) {
+        console.warn('No se pudo crear el perfil en el servidor:', profileErr);
+      }
 
       await refreshUser();
       setLoading(false);

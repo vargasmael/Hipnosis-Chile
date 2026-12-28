@@ -6,7 +6,8 @@
     "dev": "next dev --webpack",
     "build": "next build --webpack",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test:rules": "npx -y firebase-tools@16 emulators:exec --project demo-reprograma-rules --only firestore \"node --test tests/firestore-rules.test.mjs\""
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1126.0",
@@ -24,6 +25,7 @@
     "tailwind-merge": "^3.6.0"
   },
   "devDependencies": {
+    "@firebase/rules-unit-testing": "^5.0.2",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",

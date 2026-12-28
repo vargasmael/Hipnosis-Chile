@@ -2,8 +2,8 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useAuth } from '@/context/AuthContext';
 import { auth } from '@/lib/firebase';
+import { authPost } from '@/lib/authFetch';
 import { ArrowRight, CreditCard, Loader2 } from 'lucide-react';
 
 interface SubscribeButtonProps {
@@ -20,31 +20,20 @@ export function SubscribeButton({
   showIcon = true,
 }: SubscribeButtonProps) {
   const router = useRouter();
-  const { user } = useAuth();
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const handleSubscribe = async () => {
     setErrorMsg(null);
-    const currentUser = auth.currentUser;
-    const uid = currentUser?.uid || user?.id;
-    const email = currentUser?.email || user?.email;
 
-    if (!uid || !email) {
+    if (!auth.currentUser) {
       router.push(redirectIfUnauthenticated);
       return;
     }
 
     setLoading(true);
     try {
-      const res = await fetch('/api/mercadopago/subscribe', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          userId: uid,
-          email,
-        }),
-      });
+      const res = await authPost('/api/mercadopago/subscribe');
 
       const data = await res.json();
       if (!res.ok || !data.init_point) {

@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { auth } from '@/lib/firebase';
+import { authPost } from '@/lib/authFetch';
 import { Loader2, XCircle, CheckCircle2 } from 'lucide-react';
 
 interface CancelSubscriptionButtonProps {
@@ -20,10 +21,12 @@ export function CancelSubscriptionButton({
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   const subscriptionId = user?.subscriptionId || user?.id_suscripcion_mercadopago;
-  const userId = auth.currentUser?.uid || user?.id;
 
   const handleCancel = async () => {
-    if (!userId) return;
+    if (!auth.currentUser) {
+      setErrorMsg('Inicia sesión nuevamente para cancelar tu suscripción.');
+      return;
+    }
     if (!subscriptionId) {
       setErrorMsg('No se encontró un ID de suscripción de Mercado Pago vinculado.');
       return;
@@ -34,14 +37,7 @@ export function CancelSubscriptionButton({
     setSuccessMsg(null);
 
     try {
-      const res = await fetch('/api/mercadopago/cancel', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          userId,
-          subscriptionId,
-        }),
-      });
+      const res = await authPost('/api/mercadopago/cancel');
 
       const data = await res.json();
       if (!res.ok) {

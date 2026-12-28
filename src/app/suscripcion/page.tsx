@@ -3,7 +3,6 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useAuth } from '@/context/AuthContext';
 import {
   Sparkles,
   CreditCard,
@@ -14,83 +13,21 @@ import {
   Zap,
   AlertCircle,
   Heart,
-  Feather,
-  Check
+  Feather
 } from 'lucide-react';
 
-import { auth, db } from '@/lib/firebase';
-import { doc, setDoc } from 'firebase/firestore';
+import { auth } from '@/lib/firebase';
+import { authPost } from '@/lib/authFetch';
 import { VSLPlayer } from '@/components/video/VSLPlayer';
 
 export default function SuscripcionPage() {
   const router = useRouter();
-  const { user, setDemoUser, refreshUser } = useAuth();
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [simulatedSuccess, setSimulatedSuccess] = useState(false);
-
-  // 1. Activar Membresía / Simular Pago Exitoso en Firestore
-  const handleActivateMembership = async () => {
-    setLoading(true);
-    setErrorMsg(null);
-
-    try {
-      // Obtener el UID del usuario logueado actualmente (auth.currentUser)
-      const currentUser = auth.currentUser;
-      const uid = currentUser?.uid || user?.id;
-
-      if (!uid) {
-        router.push('/login?redirect=/suscripcion');
-        return;
-      }
-
-      // Actualizar su documento en la colección 'usuarios' de Firestore, cambiando estado_suscripcion a "activa"
-      const userRef = doc(db, 'usuarios', uid);
-      await setDoc(
-        userRef,
-        {
-          uid,
-          id: uid,
-          email: currentUser?.email || user?.email || '',
-          estado_suscripcion: 'activa',
-          updated_at: new Date().toISOString(),
-        },
-        { merge: true }
-      );
-
-      // Sincronizar cookies de sesión para que el Middleware permita paso a /dashboard
-      if (typeof document !== 'undefined') {
-        document.cookie = `reprograma_auth=true; path=/; max-age=2592000; SameSite=Lax`;
-        document.cookie = `reprograma_sub=activa; path=/; max-age=2592000; SameSite=Lax`;
-        document.cookie = `reprograma_role=${user?.rol || 'user'}; path=/; max-age=2592000; SameSite=Lax`;
-        document.cookie = `reprograma_user_id=${uid}; path=/; max-age=2592000; SameSite=Lax`;
-      }
-
-      // Sincronizar estado en el contexto de autenticación
-      setDemoUser('activa', user?.rol || 'user');
-      await refreshUser();
-
-      setSimulatedSuccess(true);
-
-      // Al completar la actualización, redirige automáticamente a /dashboard
-      setTimeout(() => {
-        router.push('/dashboard');
-      }, 1000);
-    } catch (err: any) {
-      console.error('Error al actualizar membresía en Firestore:', err);
-      setErrorMsg('Error al activar la suscripción en Firestore: ' + (err?.message || 'Inténtalo de nuevo'));
-    } finally {
-      setLoading(false);
-    }
-  };
 
   // Checkout oficial con Mercado Pago Chile (/api/mercadopago/subscribe)
   const handleMercadoPagoCheckout = async () => {
-    const currentUser = auth.currentUser;
-    const uid = currentUser?.uid || user?.id;
-    const email = currentUser?.email || user?.email;
-
-    if (!uid || !email) {
+    if (!auth.currentUser) {
       router.push('/login?redirect=/suscripcion');
       return;
     }
@@ -99,14 +36,7 @@ export default function SuscripcionPage() {
     setErrorMsg(null);
 
     try {
-      const res = await fetch('/api/mercadopago/subscribe', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          userId: uid,
-          email,
-        }),
-      });
+      const res = await authPost('/api/mercadopago/subscribe');
 
       const data = await res.json();
       if (!res.ok || !data.init_point) {
@@ -144,15 +74,6 @@ export default function SuscripcionPage() {
         <div className="w-full max-w-md p-3.5 mb-6 rounded-2xl bg-[#2b1716] border border-[#a55850]/40 flex items-center gap-2.5 text-xs text-[#d8aba1]">
           <AlertCircle className="w-4 h-4 shrink-0 text-[#a55850]" />
           <span>{errorMsg}</span>
-        </div>
-      )}
-
-      {simulatedSuccess && (
-        <div className="w-full max-w-md p-4 mb-6 rounded-2xl bg-[#1e281d] border border-teal-500/40 flex items-center gap-3 text-xs text-teal-300 animate-in fade-in">
-          <Check className="w-5 h-5 text-teal-400 shrink-0" />
-          <span>
-            <strong>¡Pago simulado exitoso!</strong> Tu suscripción ha sido activada. Redirigiéndote a tu Dashboard...
-          </span>
         </div>
       )}
 
@@ -206,7 +127,7 @@ export default function SuscripcionPage() {
         {/* Botón Principal: Suscribirse con Mercado Pago Chile */}
         <button
           onClick={handleMercadoPagoCheckout}
-          disabled={loading || simulatedSuccess}
+          disabled={loading}
           className="w-full flex items-center justify-center gap-2 py-4 rounded-full bg-[#a55850] hover:bg-[#b8665d] text-white font-medium text-sm shadow-xl shadow-[#a55850]/25 transition-all hover:scale-[1.02] active:scale-95 disabled:opacity-50 border border-[#a55850]"
         >
           {loading ? (

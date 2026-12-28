@@ -9,7 +9,8 @@ import {
   signOut as firebaseSignOut,
   updateProfile,
 } from 'firebase/auth';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { doc, getDoc } from 'firebase/firestore';
+import { ensureProfile } from '@/lib/authFetch';
 import { Usuario, EstadoSuscripcion, RolUsuario, isSubscriptionActive } from '@/types/database';
 
 interface AuthContextType {
@@ -71,11 +72,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         // Si es el dueño y en Firestore no figuraba como admin, persistirlo automáticamente
         if (isOwner && (data.rol !== 'admin' || data.estado_suscripcion !== 'activa' || data.subscriptionStatus !== 'active')) {
-          await setDoc(
-            userDocRef,
-            { rol: 'admin', estado_suscripcion: 'activa', subscriptionStatus: 'active' },
-            { merge: true }
-          );
+          try {
+            await ensureProfile();
+          } catch (err) {
+            console.warn('No se pudo sincronizar el perfil de administrador:', err);
+          }
         }
 
         const u: Usuario = {
@@ -94,7 +95,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         syncUserCookies(u);
         return u;
       } else {
-        // Si el documento en Firestore aún no existe, crearlo con permisos de admin si es vargasmael@gmail.com
+        // Si el documento aún no existe, el servidor lo crea con el rol y la suscripción iniciales
         const newUserData: Usuario = {
           id: uid,
           email,
@@ -105,7 +106,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
         };
-        await setDoc(userDocRef, newUserData);
+        await ensureProfile();
         setUser(newUserData);
         syncUserCookies(newUserData);
         return newUserData;
@@ -200,20 +201,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // ignore profile displayName error
       }
 
-      // Crear documento en la colección 'usuarios' con su uid, email y estado_suscripcion: "inactiva"
-      const newDoc = {
-        uid,
-        id: uid,
-        email,
-        nombre_completo: nombre,
-        estado_suscripcion: 'inactiva' as EstadoSuscripcion,
-        subscriptionStatus: 'inactive',
-        rol: 'user' as RolUsuario,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      };
-
-      await setDoc(doc(db, 'usuarios', uid), newDoc);
+      // El servidor crea el perfil con rol 'user' y suscripción inactiva
+      await ensureProfile(nombre);
 
       const u: Usuario = {
         id: uid,
@@ -221,8 +210,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         nombre_completo: nombre,
         estado_suscripcion: 'inactiva',
         rol: 'user',
-        created_at: newDoc.created_at,
-        updated_at: newDoc.updated_at,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
       };
 
       setUser(u);
